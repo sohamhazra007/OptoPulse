@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OptoPulse | Optical PPG Biosensor & Biophysics Lab</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #131b2e;
+      --panel-alt: #0d1322;
+      --border: #23304d;
+      --red: #f43f5e;
+      --green: #10b981;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+  .calibration-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-left: 3px solid var(--blue);
+      border-radius: 6px;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .calibration-note strong { color: var(--text); }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px 20px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      max-width: 1100px;
+      width: 100%;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    .brand p { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .pulse-dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #475569;
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .pulse-dot.active {
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+
+    /* Mode Selector Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--panel-alt);
+      padding: 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    /* Main Workstation Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    select.cam-select {
+      width: 100%;
+      padding: 9px;
+      margin-bottom: 10px;
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .cam-off-overlay {
+      position: absolute;
+      inset: 0;
+      background: #070a11;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      gap: 6px;
+      z-index: 2;
+    }
+    .cam-off-overlay.hidden { display: none; }
+    .roi-box {
+      position: absolute;
+      width: 85px;
+      height: 85px;
+      border: 2px dashed var(--green);
+      border-radius: 8px;
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.52);
+      transition: all 0.25s ease;
+      z-index: 1;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px;
+      background: var(--green);
+      color: #042f1e;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      transition: background 0.18s ease, opacity 0.15s ease;
+    }
+    .btn-power-off {
+      background: var(--red);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+    }
+    .btn:hover { opacity: 0.92; }
+    .torch-box {
+      display: none;
+      margin-top: 12px;
+      height: 85px;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #000;
+      font-weight: 700;
+      font-size: 0.78rem;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+      box-shadow: 0 0 30px #ffffff;
+    }
+    .status-badge {
+      display: block;
+      text-align: center;
+      margin-top: 10px;
+      padding: 7px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Telemetry Metrics */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+    .metric-box {
+      background: var(--panel-alt);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .metric-label { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.4px; }
+    .metric-val { font-size: 1.35rem; font-weight: 700; font-family: monospace; margin-top: 4px; }
+    .metric-sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    .graph-container { margin-bottom: 12px; }
+    .graph-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    canvas.signal-canvas {
+      width: 100%;
+      height: 115px;
+      background: #070a11;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    canvas#processorCanvas { display: none; }
+
+    /* Academic Theory & Biophysics Section */
+    .section-title {
+      font-size: 1.25rem;
+      margin: 10px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 0;
+      margin-bottom: 18px;
+    }
+    .pipeline-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 760px) {
+      .pipeline-bar { grid-template-columns: 1fr 1fr; }
+    }
+    .pipe-step {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--blue);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .pipe-step span.step-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--blue);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .pipe-step h4 { margin: 6px 0; font-size: 0.95rem; }
+    .pipe-step p { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+
+    .theory-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .theory-grid { grid-template-columns: 1fr; }
+    }
+    .formula-box {
+      background: var(--panel-alt);
+      border-left: 3px solid var(--green);
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.95rem;
+      margin: 12px 0;
+      color: #e2e8f0;
+    }
+    .sim-controls {
+      background: var(--panel-alt);
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--red);
+      cursor: pointer;
+    }
+    .vessel-viz {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      padding: 12px;
+      background: #070a11;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .artery-circle {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #f43f5e 30%, #881337 100%);
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.6);
+      transition: transform 0.1s ease;
+    }
+    .anatomy-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+    }
+    .anatomy-list li {
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .anatomy-list li:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .badge-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="brand">
+      <h1><div class="pulse-dot" id="pulseIndicator"></div> OptoPulse Biosensor Lab</h1>
+      <p>Engineering Biology Project: Real-Time CMOS Photoplethysmography (PPG) & Digital Signal Processing</p>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="tab-btn active" onclick="setMode('finger')">1. Fingertip PPG (Red)</button>
+      <button class="tab-btn" onclick="setMode('face')">2. Contactless Face rPPG (Green)</button>
+      <button class="tab-btn" onclick="setMode('demo')">3. Clinical Simulator</button>
+    </div>
+  </header>
+
+  <!-- LIVE SENSOR WORKSTATION -->
+  <div class="grid">
+    <!-- Left Column: Optical Hardware & Controls -->
+    <div class="card">
+      <select id="cameraSelect" class="cam-select">
+        <option value="">Select Webcam Device...</option>
+      </select>
+
+      <div class="video-wrapper">
+        <video id="webcam" autoplay playsinline muted></video>
+        <div class="roi-box" id="roiBox"></div>
+        <div class="cam-off-overlay" id="camOverlay">
+          <span style="font-size: 1.4rem;">⏻</span>
+          <span id="camOverlayText">Sensor Powered Off</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="powerBtn">⏻ Turn Sensor ON</button>
+        <button class="btn btn-secondary" id="torchBtn">Screen Torch: OFF</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="exportBtn" style="grid-column: span 2;">⬇ Export Recorded PPG Telemetry (.CSV)</button>
+      </div>
+
+      <div id="torchBox" class="torch-box">
+        HIGH-INTENSITY SCREEN ILLUMINATOR ACTIVE<br>(Hold finger near screen & lens)
+      </div>
+
+      <div id="sensorStatus" class="status-badge">Sensor Off — Click Turn Sensor ON</div>
+
+      <p id="modeHint" style="font-size: 0.76rem; color: var(--muted); margin-top: 10px; line-height: 1.4;">
+        <strong>Fingertip Mode:</strong> Cover the webcam lens lightly with your index finger and shine a light behind it. Uses the <strong>Red (660 nm equiv.)</strong> channel.
+      </p>
+<div id="calibrationNote" class="calibration-note">
+        <strong>Optimal RGB Range (Fingertip Mode):</strong> Keep <strong>Red between 120–230</strong> and <strong>Green roughly half of Red or lower</strong>. Avoid hitting <strong>250–255</strong> (signal clipping)—pull your torch back slightly if it maxes out, and press lightly on the lens.
+      </div>
+    </div>
+
+    <!-- Right Column: Biomedical Telemetry & Oscilloscopes -->
+    <div class="card">
+      <div class="metrics">
+        <div class="metric-box">
+          <div class="metric-label">HEART RATE</div>
+          <div class="metric-val" id="bpmVal" style="color: var(--green);">-- BPM</div>
+          <div class="metric-sub" id="bpmZone">Sensor off</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">INTER-BEAT (IBI)</div>
+          <div class="metric-val" id="ibiVal" style="color: var(--blue);">-- ms</div>
+          <div class="metric-sub">Peak-to-Peak Δt</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">HRV (RMSSD)</div>
+          <div class="metric-val" id="hrvVal" style="color: var(--amber);">-- ms</div>
+          <div class="metric-sub">Vagal Tone Index</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">OPTICAL RGB (R/G)</div>
+          <div class="metric-val" id="rgbVal" style="color: var(--red); font-size: 1.05rem;">0 / 0</div>
+          <div class="metric-sub" id="activeChLabel">Active: Red Ch</div>
+        </div>
+      </div>
+
+      <div class="graph-container">
+        <div class="graph-label">
+          <span>Channel 1: Raw Optical Absorption (DC Baseline Wander + Venous/Tissue Component)</span>
+          <span style="color: var(--red);">Unfiltered CMOS Input</span>
+        </div>
+        <canvas id="rawGraph" class="signal-canvas" width="660" height="115"></canvas>
+      </div>
+
+      <div class="graph-container" style="margin-bottom: 0;">
+        <div class="graph-label">
+          <span>Channel 2: Bandpass Filtered AC Photoplethysmogram (0.75–3.0 Hz) + Systolic Peak Lock</span>
+          <span style="color: var(--green);">Zero-Centered DSP Output</span>
+        </div>
+        <canvas id="filteredGraph" class="signal-canvas" width="660" height="115"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENGINEERING BIOLOGY & SIGNAL PROCESSING LAB -->
+  <h2 class="section-title">Biophysics & Bio-Signal Engineering Architecture</h2>
+  <p class="section-sub">How an everyday CMOS camera acts as a non-invasive optical biosensor by bridging hemodynamics and digital signal processing.</p>
+
+  <!-- 4-Step Pipeline Bar (Fixed Plain Unicode Math) -->
+  <div class="pipeline-bar">
+    <div class="pipe-step" style="border-top-color: var(--red);">
+      <span class="step-num" style="color: var(--red);">Stage 01 • Biophysics</span>
+      <h4>Optical Transduction</h4>
+      <p>Light penetrates cutaneous tissue. During cardiac <strong>systole</strong>, microvascular blood volume surges, increasing hemoglobin photon absorption.</p>
+    </div>
+    <div class="pipe-step" style="border-top-color: var(--amber);">
+      <span class="step-num" style="color: var(--amber);">Stage 02 • Computer Vision</span>
+      <h4>Spatial Quantization Noise Reduction</h4>
+      <p>Averaging 85 &times; 85 pixels (7,225 photodiodes) per frame at 30 Hz boosts Signal-to-Noise Ratio (SNR) by &radic;N &approx; 85&times;.</p>
+    </div>
+    <div class="pipe-step" style="border-top-color: var(--blue);">
+      <span class="step-num" style="color: var(--blue);">Stage 03 • Digital Filtering</span>
+      <h4>AC/DC Bandpass Isolation</h4>
+      <p>A 25-point moving average high-pass filter strips static tissue/venous absorption (DC) and breathing drift, isolating the 1&ndash;3 Hz arterial pulse (AC).</p>
+    </div>
+    <div class="pipe-step" style="border-top-color: var(--green);">
+      <span class="step-num" style="color: var(--green);">Stage 04 • Cardiology</span>
+      <h4>Systolic Peak & HRV Extraction</h4>
+      <p>Zero-crossing adaptive crest detection locks onto systolic peaks, computing Inter-Beat Intervals (IBI) and Root Mean Square of Successive Differences (RMSSD).</p>
+    </div>
+  </div>
+
+  <!-- Interactive Theory Modules -->
+  <div class="theory-grid">
+    <!-- Left Theory Card: Interactive Beer-Lambert Law Simulator -->
+    <div class="card">
+      <h3 style="margin-top: 0; font-size: 1.05rem;">1. Interactive Beer-Lambert Law Simulator</h3>
+      <p style="font-size: 0.82rem; color: var(--muted); line-height: 1.45;">
+        Optical pulse oximetry and PPG are governed by the <strong>Beer-Lambert Law</strong>, which states that light absorbance (A) is directly proportional to the molar attenuation coefficient of hemoglobin (&epsilon;), concentration (c), and arterial path length (l):
+      </p>
+      <div class="formula-box">
+        A = &epsilon; &middot; c &middot; &Delta;l = &minus;log<sub>10</sub>( I<sub>transmitted</sub> / I<sub>incident</sub> )
+      </div>
+
+      <div class="sim-controls">
+        <div class="slider-row">
+          <span><strong>Simulate Cardiac Phase (Arterial Dilation &Delta;l):</strong></span>
+          <span id="vesselStateLabel" style="color: var(--green); font-weight: 700;">Diastole (Baseline Volume)</span>
+        </div>
+        <input type="range" id="dilationSlider" min="10" max="100" value="25">
+
+        <div class="vessel-viz">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <div style="width: 65px; height: 65px; display: flex; align-items: center; justify-content: center;">
+              <div class="artery-circle" id="arteryCircle"></div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--muted);">OPTICAL ABSORBANCE (A)</div>
+              <div id="absorbReadout" style="font-size: 1.15rem; font-weight: 700; font-family: monospace; color: var(--red);">0.46 AU</div>
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 0.75rem; color: var(--muted);">CAMERA PIXEL BRIGHTNESS (I)</div>
+            <div id="transReadout" style="font-size: 1.15rem; font-weight: 700; font-family: monospace; color: var(--blue);">221.3 / 255</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Theory Card: Hemodynamic Waveform Morphology -->
+    <div class="card">
+      <h3 style="margin-top: 0; font-size: 1.05rem;">2. Hemodynamic PPG Waveform Anatomy</h3>
+      <p style="font-size: 0.82rem; color: var(--muted); line-height: 1.45;">
+        Unlike an ECG (which measures electrical depolarization of the heart), a Photoplethysmogram (PPG) measures true <strong>mechanical fluid pressure waves</strong> arriving at peripheral capillaries:
+      </p>
+
+      <ul class="anatomy-list">
+        <li>
+          <span class="badge-tag" style="background: rgba(16, 185, 129, 0.2); color: var(--green);">Systolic Peak</span>
+          <strong>Left Ventricular Ejection:</strong> Rapid rise in capillary blood volume as the heart contracts and sends a pressure pulse down the arterial tree.
+        </li>
+        <li>
+          <span class="badge-tag" style="background: rgba(59, 130, 246, 0.2); color: var(--blue);">Dicrotic Notch</span>
+          <strong>Aortic Valve Closure:</strong> Brief secondary dip and bounce on the downward slope caused by elastic recoil of the aorta when the aortic valve snaps shut.
+        </li>
+        <li>
+          <span class="badge-tag" style="background: rgba(244, 63, 94, 0.2); color: var(--red);">Red (660 nm) vs. Green (530 nm)</span>
+          <strong>Wavelength Physics:</strong> Red light penetrates deeper into subcutaneous tissue (ideal for fingertip transmittance), whereas green light is strongly absorbed by superficial oxyhemoglobin (ideal for contactless facial rPPG).
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<canvas id="processorCanvas" width="120" height="120"></canvas>
+
+<script>
+  const video = document.getElementById('webcam');
+  const cameraSelect = document.getElementById('cameraSelect');
+  const powerBtn = document.getElementById('powerBtn');
+  const torchBtn = document.getElementById('torchBtn');
+  const torchBox = document.getElementById('torchBox');
+  const exportBtn = document.getElementById('exportBtn');
+  const roiBox = document.getElementById('roiBox');
+  const camOverlay = document.getElementById('camOverlay');
+  const camOverlayText = document.getElementById('camOverlayText');
+  const pulseIndicator = document.getElementById('pulseIndicator');
+
+  const procCanvas = document.getElementById('processorCanvas');
+  const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+  const rawGraphCtx = document.getElementById('rawGraph').getContext('2d');
+  const filteredGraphCtx = document.getElementById('filteredGraph').getContext('2d');
+
+  const bpmValEl = document.getElementById('bpmVal');
+  const bpmZoneEl = document.getElementById('bpmZone');
+  const ibiValEl = document.getElementById('ibiVal');
+  const hrvValEl = document.getElementById('hrvVal');
+  const rgbValEl = document.getElementById('rgbVal');
+  const activeChLabel = document.getElementById('activeChLabel');
+  const statusEl = document.getElementById('sensorStatus');
+  const modeHintEl = document.getElementById('modeHint');
+
+  // Beer-Lambert Interactive Simulator
+  const dilationSlider = document.getElementById('dilationSlider');
+  const arteryCircle = document.getElementById('arteryCircle');
+  const vesselStateLabel = document.getElementById('vesselStateLabel');
+  const absorbReadout = document.getElementById('absorbReadout');
+  const transReadout = document.getElementById('transReadout');
+
+  dilationSlider.addEventListener('input', () => {
+    const val = parseInt(dilationSlider.value);
+    const scale = 0.65 + (val / 100) * 0.65;
+    arteryCircle.style.transform = `scale(${scale.toFixed(2)})`;
+
+    const absorbance = (0.25 + (val / 100) * 0.85).toFixed(2);
+    const brightness = (245 - (val / 100) * 95).toFixed(1);
+
+    absorbReadout.textContent = `${absorbance} AU`;
+    transReadout.textContent = `${brightness} / 255`;
+
+    if (val > 65) {
+      vesselStateLabel.textContent = "Peak Systole (Max Blood Volume)";
+      vesselStateLabel.style.color = "#f43f5e";
+    } else if (val > 35) {
+      vesselStateLabel.textContent = "Dicrotic Runoff (Elastic Recoil)";
+      vesselStateLabel.style.color = "#f59e0b";
+    } else {
+      vesselStateLabel.textContent = "Diastole (Baseline Volume)";
+      vesselStateLabel.style.color = "#10b981";
+    }
+  });
+
+  // Core State
+  let isRunning = false;
+  let currentMode = 'finger'; // 'finger' | 'face' | 'demo'
+  let currentStream = null;
+  let torchActive = false;
+
+  const TARGET_INTERVAL_MS = 1000 / 30; // Exact 30 Hz DSP clock regardless of screen refresh rate
+  let lastSampleTime = 0;
+
+  let rawBuffer = [];
+  let filteredBuffer = [];
+  let validIbis = [];
+  let lastPeakTime = 0;
+  let inPositiveWave = false;
+  let waveMaxVal = 0;
+  let waveMaxTime = 0;
+
+  let telemetryLog = [];
+  let lastKnownBpm = 0;
+  const BUFFER_LEN = 180; // Exact 6.0 seconds at 30 Hz
+
+  function resetSignalState(clearDisplay = true) {
+    rawBuffer = [];
+    filteredBuffer = [];
+    validIbis = [];
+    lastPeakTime = 0;
+    inPositiveWave = false;
+    waveMaxVal = 0;
+    waveMaxTime = 0;
+    lastKnownBpm = 0;
+    rawGraphCtx.clearRect(0, 0, rawGraphCtx.canvas.width, rawGraphCtx.canvas.height);
+    filteredGraphCtx.clearRect(0, 0, filteredGraphCtx.canvas.width, filteredGraphCtx.canvas.height);
+
+    if (clearDisplay) {
+      bpmValEl.textContent = "-- BPM";
+      ibiValEl.textContent = "-- ms";
+      hrvValEl.textContent = "-- ms";
+      rgbValEl.textContent = "0 / 0";
+      bpmZoneEl.textContent = isRunning ? "Awaiting lock" : "Sensor off";
+    }
+  }
+
+  function updatePowerUI() {
+    if (isRunning) {
+      powerBtn.textContent = "⏻ Turn Sensor OFF";
+      powerBtn.classList.add('btn-power-off');
+      pulseIndicator.classList.add('active');
+    } else {
+      powerBtn.textContent = "⏻ Turn Sensor ON";
+      powerBtn.classList.remove('btn-power-off');
+      pulseIndicator.classList.remove('active');
+    }
+  }
+
+  function stopWebcamHardware() {
+    if (currentStream) {
+      currentStream.getTracks().forEach(track => track.stop());
+      currentStream = null;
+    }
+    video.srcObject = null;
+  }
+
+  function turnSensorOff() {
+    isRunning = false;
+    stopWebcamHardware();
+    resetSignalState(true);
+
+    // Also switch off screen torch automatically
+    if (torchActive) {
+      torchActive = false;
+      torchBox.style.display = 'none';
+      torchBtn.textContent = 'Screen Torch: OFF';
+    }
+
+    camOverlay.classList.remove('hidden');
+    camOverlayText.textContent = "Sensor Powered Off";
+    statusEl.textContent = "Sensor Off — Camera Hardware Released";
+    statusEl.style.color = "#94a3b8";
+    updatePowerUI();
+  }
+
+  async function turnSensorOn() {
+    resetSignalState(true);
+    telemetryLog = []; // Start fresh log for the new session
+
+    if (currentMode === 'demo') {
+      stopWebcamHardware();
+      isRunning = true;
+      camOverlay.classList.remove('hidden');
+      camOverlayText.textContent = "Clinical Simulator Active (72 BPM)";
+      statusEl.textContent = "✓ Clinical Simulator Running (72 BPM Reference)";
+      statusEl.style.color = "#10b981";
+      bpmZoneEl.textContent = "Simulating...";
+      updatePowerUI();
+      return;
+    }
+
+    await startWebcam(cameraSelect.value || null);
+  }
+
+  powerBtn.addEventListener('click', () => {
+    if (isRunning) {
+      turnSensorOff();
+    } else {
+      turnSensorOn();
+    }
+  });
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+      btn.classList.toggle('active',
+        (mode === 'finger' && idx === 0) ||
+        (mode === 'face' && idx === 1) ||
+        (mode === 'demo' && idx === 2)
+      );
+    });
+
+    if (mode === 'finger') {
+      roiBox.style.width = '85px';
+      roiBox.style.height = '85px';
+      roiBox.style.borderColor = '#10b981';
+      activeChLabel.textContent = "Active: Red Ch";
+      modeHintEl.innerHTML = "<strong>Fingertip Mode:</strong> Cover the webcam lens lightly with your index finger and shine a light behind it. Uses the <strong>Red (660 nm equiv.)</strong> channel.";
+    } else if (mode === 'face') {
+      roiBox.style.width = '130px';
+      roiBox.style.height = '130px';
+      roiBox.style.borderColor = '#3b82f6';
+      activeChLabel.textContent = "Active: Green Ch";
+      modeHintEl.innerHTML = "<strong>Contactless Face rPPG (Experimental):</strong> Sit still in bright even light with your forehead inside the blue box. Uses the <strong>Green (530 nm equiv.)</strong> channel.";
+    } else {
+      activeChLabel.textContent = "Synthetic PPG";
+      modeHintEl.innerHTML = "<strong>Clinical Simulator:</strong> Generates a mathematical arterial pulse wave (72 BPM with systolic peak + dicrotic notch) for classroom grading.";
+    }
+
+    // If sensor is currently ON, smoothly switch the active source
+    if (isRunning) {
+      turnSensorOn();
+    } else {
+      resetSignalState(true);
+    }
+  }
+
+  torchBtn.addEventListener('click', () => {
+    torchActive = !torchActive;
+    torchBox.style.display = torchActive ? 'flex' : 'none';
+    torchBtn.textContent = torchActive ? 'Screen Torch: ON' : 'Screen Torch: OFF';
+  });
+
+  exportBtn.addEventListener('click', () => {
+    if (telemetryLog.length === 0) {
+      alert("Turn the sensor ON and record a few seconds of signal first before exporting!");
+      return;
+    }
+    let csv = "Time_ms,Mode,Raw_Optical_Intensity,Filtered_PPG_Signal,Heart_Rate_BPM\n";
+    telemetryLog.forEach(row => {
+      csv += `${row.join(',')}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `OptoPulse_PPG_Telemetry_${Date.now()}.csv`;
+    a.click();
+  });
+
+  async function loadCameraDevices() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+      const prevVal = cameraSelect.value;
+      cameraSelect.innerHTML = '';
+      videoDevices.forEach((device, idx) => {
+        const opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || `Camera ${idx + 1}`;
+        cameraSelect.appendChild(opt);
+      });
+      if (prevVal && [...cameraSelect.options].some(o => o.value === prevVal)) {
+        cameraSelect.value = prevVal;
+      }
+    } catch (e) {}
+  }
+
+  async function startWebcam(deviceId = null) {
+    stopWebcamHardware();
+    const constraints = {
+      video: {
+        width: { ideal: 320 },
+        height: { ideal: 240 },
+        frameRate: { ideal: 30 },
+        ...(deviceId ? { deviceId: { exact: deviceId } } : {})
+      },
+      audio: false
+    };
+    try {
+      currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = currentStream;
+      isRunning = true;
+      camOverlay.classList.add('hidden');
+      bpmZoneEl.textContent = "Awaiting lock";
+      updatePowerUI();
+      await loadCameraDevices();
+      const activeTrack = currentStream.getVideoTracks()[0];
+      if (activeTrack && activeTrack.getSettings().deviceId) {
+        cameraSelect.value = activeTrack.getSettings().deviceId;
+      }
+    } catch (err) {
+      isRunning = false;
+      updatePowerUI();
+      alert("Webcam error: " + err.message);
+    }
+  }
+
+  cameraSelect.addEventListener('change', () => {
+    if (isRunning && currentMode !== 'demo' && cameraSelect.value) {
+      startWebcam(cameraSelect.value);
+    }
+  });
+
+  function processLoop(now) {
+    requestAnimationFrame(processLoop);
+    if (!isRunning) return;
+
+    // Throttle to exact 30 Hz so filters behave identically on 60Hz, 120Hz, and 144Hz monitors
+    if (now - lastSampleTime < TARGET_INTERVAL_MS) return;
+    lastSampleTime = now;
+
+    let currentVal = null;
+    let signalLocked = false;
+
+    if (currentMode === 'demo') {
+      // Exact time-based 72 BPM (1.2 Hz) synthetic PPG wave with systolic peak + dicrotic notch
+      const t = now / 1000;
+      const omega = 2 * Math.PI * 1.2;
+      const cleanPulse = Math.sin(omega * t) + 0.38 * Math.sin(2 * omega * t - 0.7);
+      const wander = Math.sin(2 * Math.PI * 0.22 * t) * 1.6;
+      const noise = (Math.random() - 0.5) * 0.08;
+      currentVal = 145 + wander - cleanPulse * 3.5 + noise;
+      rgbValEl.textContent = `${currentVal.toFixed(1)} / 42.0`;
+      signalLocked = true;
+    } else if (video.readyState >= 2 && video.videoWidth > 0) {
+      const boxSize = currentMode === 'face' ? 120 : 85;
+      const sx = Math.max(0, (video.videoWidth - boxSize) / 2);
+      const sy = Math.max(0, (video.videoHeight - boxSize) / 2);
+      procCtx.drawImage(video, sx, sy, boxSize, boxSize, 0, 0, boxSize, boxSize);
+      const frameData = procCtx.getImageData(0, 0, boxSize, boxSize).data;
+
+      let sumR = 0, sumG = 0;
+      const pxCount = boxSize * boxSize;
+      for (let i = 0; i < frameData.length; i += 4) {
+        sumR += frameData[i];
+        sumG += frameData[i + 1];
+      }
+      const avgR = sumR / pxCount;
+      const avgG = sumG / pxCount;
+      rgbValEl.textContent = `${avgR.toFixed(1)} / ${avgG.toFixed(1)}`;
+
+      currentVal = (currentMode === 'face') ? avgG : avgR;
+
+      if (currentMode === 'finger') {
+        if (avgR >= 248) {
+          statusEl.textContent = "⚠ Too Bright (Clipping) — Pull light slightly back";
+          statusEl.style.color = "#f43f5e";
+          signalLocked = false;
+        } else if (avgR >= 120 && avgR <= 235 && avgR > avgG * 1.4) {
+          statusEl.textContent = "✓ Optimal RGB Lock — Hold Lightly & Still";
+          statusEl.style.color = "#10b981";
+          signalLocked = true;
+        } else if (avgR > 40 && avgR > avgG * 1.2) {
+          statusEl.textContent = "✓ Finger Detected — Aim for Red 120–230";
+          statusEl.style.color = "#3b82f6";
+          signalLocked = true;
+        } else {
+          statusEl.textContent = "Cover lens with finger + shine light behind it";
+          statusEl.style.color = "#f59e0b";
+          signalLocked = false;
+        }
+      }
+
+    if (currentVal !== null) {
+      rawBuffer.push(currentVal);
+      if (rawBuffer.length > BUFFER_LEN) rawBuffer.shift();
+
+      // High-pass moving average detrending (25 frames = 0.83 s at 30 Hz)
+      const winHigh = 25;
+      let detrended = 0;
+      if (rawBuffer.length >= winHigh) {
+        let sum = 0;
+        for (let i = rawBuffer.length - winHigh; i < rawBuffer.length; i++) sum += rawBuffer[i];
+        detrended = (sum / winHigh) - currentVal; // Invert so absorption dip = upward systolic peak
+      }
+
+      // 5-tap low-pass smoothing filter for cleaner wave crests
+      filteredBuffer.push(detrended);
+      if (filteredBuffer.length > BUFFER_LEN) filteredBuffer.shift();
+      if (filteredBuffer.length >= 5) {
+        const n = filteredBuffer.length;
+        const smoothed = (
+          filteredBuffer[n - 1] * 0.30 +
+          filteredBuffer[n - 2] * 0.25 +
+          filteredBuffer[n - 3] * 0.20 +
+          filteredBuffer[n - 4] * 0.15 +
+          filteredBuffer[n - 5] * 0.10
+        );
+        filteredBuffer[n - 1] = smoothed;
+      }
+
+      const recentSlice = filteredBuffer.slice(-60);
+      const minF = Math.min(...recentSlice);
+      const maxF = Math.max(...recentSlice);
+      const amp = maxF - minF;
+
+      if (signalLocked) {
+        detectZeroCrossingPeaks(filteredBuffer[filteredBuffer.length - 1], amp, now);
+      } else {
+        // Prevent bogus ambient light numbers while finger is off lens
+        inPositiveWave = false;
+        waveMaxVal = 0;
+        bpmZoneEl.textContent = "No finger lock";
+      }
+
+      telemetryLog.push([
+        Math.round(now),
+        currentMode,
+        currentVal.toFixed(3),
+        filteredBuffer[filteredBuffer.length - 1].toFixed(4),
+        lastKnownBpm
+      ]);
+      if (telemetryLog.length > 900) telemetryLog.shift();
+
+      drawGraph(rawGraphCtx, rawBuffer, '#f43f5e', false);
+      drawGraph(filteredGraphCtx, filteredBuffer, '#10b981', true);
+    }
+  }
+
+  // Zero-crossing crest detector: strictly 1 peak per positive wave lobe
+  function detectZeroCrossingPeaks(val, amplitude, now) {
+    if (filteredBuffer.length < 35 || amplitude < 0.06) return;
+
+    const threshold = Math.max(0.04, amplitude * 0.20);
+
+    if (val > 0) {
+      inPositiveWave = true;
+      if (val > waveMaxVal) {
+        waveMaxVal = val;
+        waveMaxTime = now;
+      }
+    } else if (inPositiveWave) {
+      inPositiveWave = false;
+
+      if (waveMaxVal > threshold) {
+        const dt = waveMaxTime - lastPeakTime;
+        // Refractory window: ignore double-triggers faster than 400 ms (>150 BPM)
+        if (lastPeakTime === 0) {
+          lastPeakTime = waveMaxTime;
+        } else if (dt >= 400) {
+          // Only accept physiologically plausible intervals (44 to 150 BPM)
+          if (dt <= 1350) {
+            validIbis.push(dt);
+            if (validIbis.length > 8) validIbis.shift();
+            updateBiometrics();
+          }
+          lastPeakTime = waveMaxTime;
+          pulseIndicator.style.transform = 'scale(1.6)';
+          setTimeout(() => pulseIndicator.style.transform = 'scale(1)', 120);
+        }
+      }
+      waveMaxVal = 0;
+    }
+  }
+
+  function updateBiometrics() {
+    if (validIbis.length < 3) {
+      bpmZoneEl.textContent = "Calibrating...";
+      return;
+    }
+
+    // Use median-filtered IBI to reject sudden single-beat motion glitches
+    const sorted = [...validIbis].sort((a, b) => a - b);
+    const medianIbi = sorted[Math.floor(sorted.length / 2)];
+    const cleanIbis = validIbis.filter(x => Math.abs(x - medianIbi) < medianIbi * 0.28);
+
+    if (cleanIbis.length < 2) return;
+
+    const meanIbi = cleanIbis.reduce((a, b) => a + b, 0) / cleanIbis.length;
+    const calculatedBpm = Math.round(60000 / meanIbi);
+
+    let sumSqDiff = 0;
+    for (let i = 1; i < cleanIbis.length; i++) {
+      const diff = cleanIbis[i] - cleanIbis[i - 1];
+      sumSqDiff += diff * diff;
+    }
+    const rmssd = Math.round(Math.sqrt(sumSqDiff / (cleanIbis.length - 1)));
+
+    lastKnownBpm = calculatedBpm;
+    bpmValEl.textContent = calculatedBpm + " BPM";
+    ibiValEl.textContent = Math.round(meanIbi) + " ms";
+    hrvValEl.textContent = rmssd + " ms";
+    bpmZoneEl.textContent = calculatedBpm < 65 ? "Athletic / Resting" : (calculatedBpm < 95 ? "Normal Sinus" : "Elevated");
+  }
+
+  function drawGraph(ctx, data, color, showPeaks) {
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (data.length < 2) return;
+
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const range = (max - min) || 0.001;
+
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+
+    for (let i = 0; i < data.length; i++) {
+      const x = (i / (BUFFER_LEN - 1)) * w;
+      const norm = (data[i] - min) / range;
+      const y = h - 14 - norm * (h - 28);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Draw strictly 1 white marker at the single highest point of each positive lobe
+    if (showPeaks && range > 0.06) {
+      ctx.fillStyle = '#ffffff';
+      const threshold = range * 0.18;
+      let inLobe = false;
+      let maxIdx = -1;
+      let maxVal = -Infinity;
+      let lastDrawnIdx = -99;
+
+      for (let i = 0; i < data.length; i++) {
+        if (data[i] > 0) {
+          inLobe = true;
+          if (data[i] > maxVal) {
+            maxVal = data[i];
+            maxIdx = i;
+          }
+        } else if (inLobe) {
+          if (maxVal > threshold && (maxIdx - lastDrawnIdx) >= 12) {
+            const x = (maxIdx / (BUFFER_LEN - 1)) * w;
+            const norm = (data[maxIdx] - min) / range;
+            const y = h - 14 - norm * (h - 28);
+            ctx.beginPath();
+            ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            lastDrawnIdx = maxIdx;
+          }
+          inLobe = false;
+          maxVal = -Infinity;
+        }
+      }
+    }
+  }
+
+  loadCameraDevices();
+  requestAnimationFrame(processLoop);
+</script>
+</body>
+</html>S
