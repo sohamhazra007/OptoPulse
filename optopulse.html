@@ -16,18 +16,6 @@
       --amber: #f59e0b;
       --text: #f8fafc;
       --muted: #94a3b8;
-  .calibration-note {
-      margin-top: 10px;
-      padding: 10px 12px;
-      background: rgba(59, 130, 246, 0.08);
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      border-left: 3px solid var(--blue);
-      border-radius: 6px;
-      font-size: 0.76rem;
-      line-height: 1.45;
-      color: #cbd5e1;
-    }
-    .calibration-note strong { color: var(--text); }
     }
     * { box-sizing: border-box; }
     body {
@@ -214,6 +202,18 @@
       border: 1px solid var(--border);
       color: var(--muted);
     }
+    .calibration-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-left: 3px solid var(--blue);
+      border-radius: 6px;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .calibration-note strong { color: var(--text); }
 
     /* Telemetry Metrics */
     .metrics {
@@ -421,7 +421,8 @@
       <p id="modeHint" style="font-size: 0.76rem; color: var(--muted); margin-top: 10px; line-height: 1.4;">
         <strong>Fingertip Mode:</strong> Cover the webcam lens lightly with your index finger and shine a light behind it. Uses the <strong>Red (660 nm equiv.)</strong> channel.
       </p>
-<div id="calibrationNote" class="calibration-note">
+
+      <div id="calibrationNote" class="calibration-note">
         <strong>Optimal RGB Range (Fingertip Mode):</strong> Keep <strong>Red between 120–230</strong> and <strong>Green roughly half of Red or lower</strong>. Avoid hitting <strong>250–255</strong> (signal clipping)—pull your torch back slightly if it maxes out, and press lightly on the lens.
       </div>
     </div>
@@ -473,7 +474,7 @@
   <h2 class="section-title">Biophysics & Bio-Signal Engineering Architecture</h2>
   <p class="section-sub">How an everyday CMOS camera acts as a non-invasive optical biosensor by bridging hemodynamics and digital signal processing.</p>
 
-  <!-- 4-Step Pipeline Bar (Fixed Plain Unicode Math) -->
+  <!-- 4-Step Pipeline Bar -->
   <div class="pipeline-bar">
     <div class="pipe-step" style="border-top-color: var(--red);">
       <span class="step-num" style="color: var(--red);">Stage 01 • Biophysics</span>
@@ -623,7 +624,7 @@
   let currentStream = null;
   let torchActive = false;
 
-  const TARGET_INTERVAL_MS = 1000 / 30; // Exact 30 Hz DSP clock regardless of screen refresh rate
+  const TARGET_INTERVAL_MS = 1000 / 30;
   let lastSampleTime = 0;
 
   let rawBuffer = [];
@@ -636,7 +637,7 @@
 
   let telemetryLog = [];
   let lastKnownBpm = 0;
-  const BUFFER_LEN = 180; // Exact 6.0 seconds at 30 Hz
+  const BUFFER_LEN = 180;
 
   function resetSignalState(clearDisplay = true) {
     rawBuffer = [];
@@ -684,7 +685,6 @@
     stopWebcamHardware();
     resetSignalState(true);
 
-    // Also switch off screen torch automatically
     if (torchActive) {
       torchActive = false;
       torchBox.style.display = 'none';
@@ -700,7 +700,7 @@
 
   async function turnSensorOn() {
     resetSignalState(true);
-    telemetryLog = []; // Start fresh log for the new session
+    telemetryLog = [];
 
     if (currentMode === 'demo') {
       stopWebcamHardware();
@@ -752,7 +752,6 @@
       modeHintEl.innerHTML = "<strong>Clinical Simulator:</strong> Generates a mathematical arterial pulse wave (72 BPM with systolic peak + dicrotic notch) for classroom grading.";
     }
 
-    // If sensor is currently ON, smoothly switch the active source
     if (isRunning) {
       turnSensorOn();
     } else {
@@ -841,7 +840,6 @@
     requestAnimationFrame(processLoop);
     if (!isRunning) return;
 
-    // Throttle to exact 30 Hz so filters behave identically on 60Hz, 120Hz, and 144Hz monitors
     if (now - lastSampleTime < TARGET_INTERVAL_MS) return;
     lastSampleTime = now;
 
@@ -849,7 +847,6 @@
     let signalLocked = false;
 
     if (currentMode === 'demo') {
-      // Exact time-based 72 BPM (1.2 Hz) synthetic PPG wave with systolic peak + dicrotic notch
       const t = now / 1000;
       const omega = 2 * Math.PI * 1.2;
       const cleanPulse = Math.sin(omega * t) + 0.38 * Math.sin(2 * omega * t - 0.7);
@@ -895,22 +892,25 @@
           statusEl.style.color = "#f59e0b";
           signalLocked = false;
         }
+      } else if (currentMode === 'face') {
+        statusEl.textContent = "✓ Scanning Facial Capillaries (Green Channel)";
+        statusEl.style.color = "#3b82f6";
+        signalLocked = true;
       }
+    }
 
     if (currentVal !== null) {
       rawBuffer.push(currentVal);
       if (rawBuffer.length > BUFFER_LEN) rawBuffer.shift();
 
-      // High-pass moving average detrending (25 frames = 0.83 s at 30 Hz)
       const winHigh = 25;
       let detrended = 0;
       if (rawBuffer.length >= winHigh) {
         let sum = 0;
         for (let i = rawBuffer.length - winHigh; i < rawBuffer.length; i++) sum += rawBuffer[i];
-        detrended = (sum / winHigh) - currentVal; // Invert so absorption dip = upward systolic peak
+        detrended = (sum / winHigh) - currentVal;
       }
 
-      // 5-tap low-pass smoothing filter for cleaner wave crests
       filteredBuffer.push(detrended);
       if (filteredBuffer.length > BUFFER_LEN) filteredBuffer.shift();
       if (filteredBuffer.length >= 5) {
@@ -933,7 +933,6 @@
       if (signalLocked) {
         detectZeroCrossingPeaks(filteredBuffer[filteredBuffer.length - 1], amp, now);
       } else {
-        // Prevent bogus ambient light numbers while finger is off lens
         inPositiveWave = false;
         waveMaxVal = 0;
         bpmZoneEl.textContent = "No finger lock";
@@ -953,7 +952,6 @@
     }
   }
 
-  // Zero-crossing crest detector: strictly 1 peak per positive wave lobe
   function detectZeroCrossingPeaks(val, amplitude, now) {
     if (filteredBuffer.length < 35 || amplitude < 0.06) return;
 
@@ -970,11 +968,9 @@
 
       if (waveMaxVal > threshold) {
         const dt = waveMaxTime - lastPeakTime;
-        // Refractory window: ignore double-triggers faster than 400 ms (>150 BPM)
         if (lastPeakTime === 0) {
           lastPeakTime = waveMaxTime;
         } else if (dt >= 400) {
-          // Only accept physiologically plausible intervals (44 to 150 BPM)
           if (dt <= 1350) {
             validIbis.push(dt);
             if (validIbis.length > 8) validIbis.shift();
@@ -995,7 +991,6 @@
       return;
     }
 
-    // Use median-filtered IBI to reject sudden single-beat motion glitches
     const sorted = [...validIbis].sort((a, b) => a - b);
     const medianIbi = sorted[Math.floor(sorted.length / 2)];
     const cleanIbis = validIbis.filter(x => Math.abs(x - medianIbi) < medianIbi * 0.28);
@@ -1042,7 +1037,6 @@
     }
     ctx.stroke();
 
-    // Draw strictly 1 white marker at the single highest point of each positive lobe
     if (showPeaks && range > 0.06) {
       ctx.fillStyle = '#ffffff';
       const threshold = range * 0.18;
@@ -1079,4 +1073,4 @@
   requestAnimationFrame(processLoop);
 </script>
 </body>
-</html>S
+</html>
