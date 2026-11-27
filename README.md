@@ -42,6 +42,10 @@
 5. Hold still for 5–8 seconds while camera auto-exposure settles.
 
 ---
+## Preview
+<img width="1432" height="1156" alt="Screenshot 2026-11-27 202229" src="https://github.com/user-attachments/assets/aaa6f66c-577c-4b53-b680-f22e285c79b0" />
+
+
 
 ## Engineering Limitations
 * **Webcam Auto-Exposure & Motion:** Consumer cameras automatically adjust gain and white balance, introducing low-frequency drift during the first few seconds or when the finger shifts.
